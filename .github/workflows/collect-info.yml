@@ -2,7 +2,9 @@ name: collect-info
 
 on:
   schedule:
-    - cron: "37 19 * * *"       # 매일 04:37 KST (19:37 UTC)
+    # 매일 04:37 KST 실행은 Supabase(pg_cron)가 workflow_dispatch 로 건다 (supabase/dispatch_cron.sql).
+    # 이 GitHub 예약은 예비용. 같은 날 두 번 돌아도 결과는 같다.
+    - cron: "37 19 * * *"       # 04:37 KST (19:37 UTC)
   workflow_dispatch:
 
 concurrency:

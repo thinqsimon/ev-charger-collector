@@ -1,4 +1,4 @@
--- Supabase 에서 5분마다 GitHub Actions 수집(collect-status)을 실행시킨다. 선택 사항.
+-- Supabase 에서 GitHub Actions 수집을 실행시킨다: 상태(collect-status) 5분마다, 목록(collect-info) 매일. 선택 사항.
 -- GitHub 의 예약 실행(schedule)은 몇 분~수십 분 늦거나 빠질 수 있어서, 시간은 Supabase(pg_cron)가 맞추고
 -- 실제 수집은 지금처럼 GitHub Actions 의 collect.py 가 한다.
 --
@@ -49,6 +49,10 @@ select r.id, r.created, r.status_code, left(r.content, 300) as content, r.error_
  order by r.id desc;
 revoke all on public.v_dispatch_log from public, anon, authenticated;
 
--- 5분마다 (같은 이름으로 다시 실행하면 일정만 바뀐다)
+-- 일정 (pg_cron 은 UTC 기준. 같은 이름으로 다시 실행하면 일정만 바뀐다)
+-- 상태: 5분마다
 select cron.schedule('dispatch-collect-status', '*/5 * * * *',
                      $$select public.dispatch_collector('collect-status.yml')$$);
+-- 목록·월 집계: 매일 04:37 KST (= 19:37 UTC)
+select cron.schedule('dispatch-collect-info', '37 19 * * *',
+                     $$select public.dispatch_collector('collect-info.yml')$$);

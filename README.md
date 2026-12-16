@@ -10,7 +10,7 @@
 | `supabase/schema.sql` | 테이블·가공 함수·화면용 뷰 |
 | `supabase/seed_complexes.sql` | 강서·강남 단지 535곳과 주소 551개의 묶음 (엑셀 '단지별' 시트와 같은 기준) |
 | `supabase/web_reader.sql` | 웹앱 전용 읽기 계정과 권한 (선택) |
-| `supabase/dispatch_cron.sql` | Supabase 가 5분마다 GitHub Actions 수집을 실행시키는 예약 작업 |
+| `supabase/dispatch_cron.sql` | Supabase 가 GitHub Actions 수집을 실행시키는 예약 작업 (상태 5분마다, 목록 매일 04:37) |
 | `scripts/set-dispatch-token.sh` | 위 예약 작업이 쓰는 GitHub 토큰을 Supabase Vault 에 저장 |
 | `collect.py` | 수집기. `status` 모드(5분마다), `info` 모드(하루 1번) |
 | `.github/workflows/collect-status.yml` | `status` 실행. 5분 주기는 Supabase 가 걸고, GitHub 예약은 1시간마다 예비로 |
