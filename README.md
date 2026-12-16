@@ -9,6 +9,7 @@
 |---|---|
 | `supabase/schema.sql` | 테이블·가공 함수·화면용 뷰 |
 | `supabase/seed_complexes.sql` | 강서·강남 단지 535곳과 주소 551개의 묶음 (엑셀 '단지별' 시트와 같은 기준) |
+| `supabase/web_reader.sql` | 웹앱 전용 읽기 계정과 권한 (선택) |
 | `collect.py` | 수집기. `status` 모드(5분마다), `info` 모드(하루 1번) |
 | `.github/workflows/collect-status.yml` | 5분마다(매시 3·8·13 … 58분) `status` 실행 |
 | `.github/workflows/collect-info.yml` | 매일 04:37 KST `info` 실행 |
@@ -19,6 +20,7 @@
 
 1. Supabase SQL Editor에서 `supabase/schema.sql` 실행
 2. 이어서 `supabase/seed_complexes.sql` 실행
+   - 이 DB를 읽는 웹앱이 있다면 `supabase/web_reader.sql` 도 실행하고, 비밀번호는 따로 설정합니다(파일 주석 참고)
 3. GitHub 저장소 → Settings → Secrets and variables → Actions → **Secrets** 에 등록
    - `DATA_GO_KR_SERVICE_KEY` : 공공데이터포털 인증키
    - `SUPABASE_URL` : `https://xxxx.supabase.co`
