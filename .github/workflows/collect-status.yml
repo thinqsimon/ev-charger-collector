@@ -1,0 +1,27 @@
+name: collect-status
+
+on:
+  schedule:
+    - cron: "3-58/5 * * * *"    # 매시 3, 8, 13 … 58분, 5분마다 (GitHub 예약 실행의 최소 간격)
+  workflow_dispatch:
+
+concurrency:
+  group: ev-collector
+  cancel-in-progress: false
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet requests
+      - run: python collect.py status
+        env:
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          EV_ZSCODES: ${{ vars.EV_ZSCODES || '11500,11680' }}

@@ -1,0 +1,27 @@
+name: collect-info
+
+on:
+  schedule:
+    - cron: "37 19 * * *"       # 매일 04:37 KST (19:37 UTC)
+  workflow_dispatch:
+
+concurrency:
+  group: ev-collector
+  cancel-in-progress: false
+
+jobs:
+  info:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet requests
+      - run: python collect.py info
+        env:
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          EV_ZSCODES: ${{ vars.EV_ZSCODES || '11500,11680' }}
