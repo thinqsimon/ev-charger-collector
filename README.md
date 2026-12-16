@@ -10,8 +10,10 @@
 | `supabase/schema.sql` | 테이블·가공 함수·화면용 뷰 |
 | `supabase/seed_complexes.sql` | 강서·강남 단지 535곳과 주소 551개의 묶음 (엑셀 '단지별' 시트와 같은 기준) |
 | `supabase/web_reader.sql` | 웹앱 전용 읽기 계정과 권한 (선택) |
+| `supabase/dispatch_cron.sql` | Supabase 가 5분마다 GitHub Actions 수집을 실행시키는 예약 작업 |
+| `scripts/set-dispatch-token.sh` | 위 예약 작업이 쓰는 GitHub 토큰을 Supabase Vault 에 저장 |
 | `collect.py` | 수집기. `status` 모드(5분마다), `info` 모드(하루 1번) |
-| `.github/workflows/collect-status.yml` | 5분마다(매시 3·8·13 … 58분) `status` 실행 |
+| `.github/workflows/collect-status.yml` | `status` 실행. 5분 주기는 Supabase 가 걸고, GitHub 예약은 1시간마다 예비로 |
 | `.github/workflows/collect-info.yml` | 매일 04:37 KST `info` 실행 |
 | `tests/` | 로컬 PostgreSQL 로 수집기·집계를 검증하는 스크립트 (아래 '테스트') |
 | `CLAUDE.md` | 코딩 에이전트용 작업 규칙 |
@@ -26,7 +28,11 @@
    - `SUPABASE_URL` : `https://xxxx.supabase.co`
    - `SUPABASE_SERVICE_ROLE_KEY` : service_role 키
 4. Actions 탭에서 **collect-info** 를 수동 실행(Run workflow) → 충전소·충전기 목록이 먼저 들어가야 합니다
-5. 이후는 자동. 바로 확인하려면 **collect-status** 도 수동 실행
+5. 5분 주기 실행 설정 (GitHub 예약 실행은 늦거나 빠지는 일이 잦아 Supabase 가 시간을 맞춘다)
+   - SQL Editor 에서 `supabase/dispatch_cron.sql` 실행
+   - GitHub 에서 fine-grained 토큰 발급: 이 저장소만, 권한은 **Actions: Read and write** 하나
+   - `bash scripts/set-dispatch-token.sh` 로 토큰을 Vault 에 저장 (토큰을 갱신할 때도 같은 명령)
+   - 확인: `select * from public.v_dispatch_log limit 5;` 에서 `status_code` 가 204 면 성공
 
 다른 구를 추가하려면 **Variables** 에 `EV_ZSCODES` 를 `11500,11680,11470` 처럼 넣으면 됩니다. 새 구의 단지는 주소별로 자동 생성되므로, 같은 단지가 여러 주소로 나뉘어 있으면 `complex_address.complex_id` 를 고쳐 합치세요.
 

@@ -2,10 +2,10 @@ name: collect-status
 
 on:
   schedule:
-    # 매시 3, 8, 13 … 58분, 5분마다 (GitHub 예약 실행의 최소 간격).
-    # GitHub 는 예약 실행을 몇 분~수십 분 늦추거나 건너뛸 수 있다. 빠진 구간은 다음 실행이 최근 10분을 다시 조회하고,
-    # 충전 시작·종료 시각(lastTsdt/lastTedt)으로 대부분 복구한다.
-    - cron: "3-58/5 * * * *"
+    # 5분 주기 실행은 Supabase(pg_cron)가 workflow_dispatch 로 건다 (supabase/dispatch_cron.sql).
+    # GitHub 예약 실행은 늦거나 빠지는 일이 잦아 1시간마다 도는 예비용으로만 둔다.
+    # 공공 API 호출: 5분 × 2개 구 = 하루 576회 + 예비 48회 + info 2회.
+    - cron: "33 * * * *"
   workflow_dispatch:
 
 concurrency:
