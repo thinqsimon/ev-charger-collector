@@ -56,3 +56,7 @@ select cron.schedule('dispatch-collect-status', '*/5 * * * *',
 -- 목록·월 집계: 매일 04:37 KST (= 19:37 UTC)
 select cron.schedule('dispatch-collect-info', '37 19 * * *',
                      $$select public.dispatch_collector('collect-info.yml')$$);
+-- 정리: pg_cron 실행 기록은 스스로 지워지지 않아(하루 약 290줄) 7일 지난 것을 매일 지운다.
+--       GitHub 요청 결과(net._http_response)는 pg_net 이 6시간 뒤 자동으로 지운다.
+select cron.schedule('cleanup-cron-history', '15 19 * * *',
+                     $$delete from cron.job_run_details where end_time < now() - interval '7 days'$$);
