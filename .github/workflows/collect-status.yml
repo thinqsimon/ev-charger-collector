@@ -2,7 +2,10 @@ name: collect-status
 
 on:
   schedule:
-    - cron: "3-58/5 * * * *"    # 매시 3, 8, 13 … 58분, 5분마다 (GitHub 예약 실행의 최소 간격)
+    # 매시 3, 8, 13 … 58분, 5분마다 (GitHub 예약 실행의 최소 간격).
+    # GitHub 는 예약 실행을 몇 분~수십 분 늦추거나 건너뛸 수 있다. 빠진 구간은 다음 실행이 최근 10분을 다시 조회하고,
+    # 충전 시작·종료 시각(lastTsdt/lastTedt)으로 대부분 복구한다.
+    - cron: "3-58/5 * * * *"
   workflow_dispatch:
 
 concurrency:
