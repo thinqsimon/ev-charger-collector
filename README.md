@@ -13,7 +13,7 @@
 | `supabase/dispatch_cron.sql` | Supabase 가 GitHub Actions 수집을 실행시키는 예약 작업 (상태 5분마다, 목록 매일 04:37) |
 | `scripts/set-dispatch-token.sh` | 위 예약 작업이 쓰는 GitHub 토큰을 Supabase Vault 에 저장 |
 | `collect.py` | 수집기. `status` 모드(5분마다), `info` 모드(하루 1번) |
-| `.github/workflows/collect-status.yml` | `status` 실행. 5분 주기는 Supabase 가 걸고, GitHub 예약은 1시간마다 예비로 |
+| `.github/workflows/collect-status.yml` | `status` 실행 (Supabase 가 5분마다 실행시킴) |
 | `.github/workflows/collect-info.yml` | 매일 04:37 KST `info` 실행 |
 | `tests/` | 로컬 PostgreSQL 로 수집기·집계를 검증하는 스크립트 (아래 '테스트') |
 | `CLAUDE.md` | 코딩 에이전트용 작업 규칙 |
@@ -28,7 +28,7 @@
    - `SUPABASE_URL` : `https://xxxx.supabase.co`
    - `SUPABASE_SERVICE_ROLE_KEY` : service_role 키
 4. Actions 탭에서 **collect-info** 를 수동 실행(Run workflow) → 충전소·충전기 목록이 먼저 들어가야 합니다
-5. 5분 주기 실행 설정 (GitHub 예약 실행은 늦거나 빠지는 일이 잦아 Supabase 가 시간을 맞춘다)
+5. 자동 실행 설정. 워크플로에는 GitHub 자체 예약(schedule)이 없고, Supabase 가 시간을 맞춰 실행시킵니다
    - SQL Editor 에서 `supabase/dispatch_cron.sql` 실행
    - GitHub 에서 fine-grained 토큰 발급: 이 저장소만, 권한은 **Actions: Read and write** 하나
    - `bash scripts/set-dispatch-token.sh` 로 토큰을 Vault 에 저장 (토큰을 갱신할 때도 같은 명령)
@@ -97,11 +97,14 @@ select c.name, m.month, m.utilization_pct, m.fault_pct
 
 ## 알아둘 점
 
-- GitHub Actions 예약 실행은 몇 분~수십 분 늦거나 빠질 수 있습니다. 놓친 구간의 충전 건은 다음 이벤트의 `lastTsdt`/`lastTedt` 로 대부분 복구되고,
+- 실행 시각은 Supabase(pg_cron)가 맞춥니다. GitHub 자체 예약(schedule)은 새 저장소에서 1시간 넘게 한 번도 시작되지 않는 등 믿기 어렵고,
+  함께 돌리면 공공 API 하루 한도를 넘을 수 있어 쓰지 않습니다. Supabase 프로젝트가 일시 중지되면 수집도 멈춥니다.
+- 실행이 빠지면 놓친 구간의 충전 건은 다음 이벤트의 `lastTsdt`/`lastTedt` 로 대부분 복구되고,
   매 실행마다 최근 6시간(info 는 48시간)을 다시 계산합니다. 빠진 실행은 `collection_run` 에서 확인할 수 있습니다.
 - 5분마다 최근 10분의 변경분을 조회하므로 실행이 한 번 빠져도 다음 실행이 메웁니다. 겹쳐서 받은 행은 `status_event` 의 unique 제약으로 걸러집니다.
-- 공공 API 호출은 2개 구 기준 하루 약 580회입니다. 공공데이터포털에서 본인 계정의 일일 한도를 확인하세요.
-- 비공개 저장소는 Actions 무료 시간(월 2,000분)을 넘습니다. 공개 저장소는 무료지만 60일간 커밋이 없으면 예약 실행이 꺼집니다.
+- 공공 API 호출은 2개 구 기준 하루 약 578회입니다(상태 576 + 목록 2). 공공데이터포털에서 본인 계정의 일일 한도를 확인하세요. 구를 늘리면 구 하나당 하루 289회씩 늘어납니다.
+- 비공개 저장소는 Actions 무료 시간(월 2,000분)을 넘습니다. 공개 저장소는 무료입니다.
+- GitHub 토큰(fine-grained)은 만료일이 있습니다. 만료되면 `v_dispatch_log` 에 401 이 쌓이고 수집이 멈추므로, 새로 발급해 `scripts/set-dispatch-token.sh` 로 바꿉니다.
 - `complex_heatmap()` 은 단지 하나면 금방 끝나지만, 모든 단지(null)를 길게 잡으면 오래 걸립니다.
   로컬 테스트 기준 535단지 × 1분기 × 30분 칸이 약 4.5초였고, 1년이면 수십 초가 걸릴 수 있습니다.
 - 집계는 수집을 시작한 시점부터 쌓입니다. 히트맵(최근 4주)이 제 모양을 갖추려면 4주가 필요합니다.
