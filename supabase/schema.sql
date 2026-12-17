@@ -258,14 +258,27 @@ returns int language plpgsql as $$
 declare n int;
 begin
   delete from public.status_interval where start_at >= p_since;
-  with ev as (
-    -- p_since 직전의 마지막 이벤트도 포함해야 그 구간의 끝이 이어진다
+  with seed as (
+    -- p_since 에 걸쳐 있는 기존 구간을 첫 행으로 둔다. 그래야 같은 상태가 이어질 때 그 구간을 늘리고,
+    -- 새 구간을 따로 열지 않는다. (예전처럼 p_since 직전 '이벤트'로 시작하면, 그 이벤트가 상태는 그대로이고
+    -- 시각만 바뀐 것일 때 같은 상태의 구간이 하나 더 열리고 앞 구간은 열린 채 남았다)
+    select c.stat_id, c.chger_id, si.stat, si.start_at as stat_upd_dt
+      from public.charger c
+      cross join lateral (
+        select x.stat, x.start_at from public.status_interval x
+         where x.stat_id = c.stat_id and x.chger_id = c.chger_id and x.start_at < p_since
+         order by x.start_at desc limit 1) si
+  ), ev as (
+    select stat_id, chger_id, stat, stat_upd_dt from seed
+    union all
     select e.stat_id, e.chger_id, e.stat, e.stat_upd_dt
       from public.status_event e
      where e.stat_upd_dt >= p_since
-        or e.stat_upd_dt = (select max(e2.stat_upd_dt) from public.status_event e2
-                             where e2.stat_id = e.stat_id and e2.chger_id = e.chger_id
-                               and e2.stat_upd_dt < p_since)
+        -- 아직 구간이 없는 충전기는 p_since 직전의 마지막 이벤트에서 시작한다
+        or (e.stat_upd_dt = (select max(e2.stat_upd_dt) from public.status_event e2
+                              where e2.stat_id = e.stat_id and e2.chger_id = e.chger_id
+                                and e2.stat_upd_dt < p_since)
+            and not exists (select 1 from seed s where s.stat_id = e.stat_id and s.chger_id = e.chger_id))
   ), seq as (
     select stat_id, chger_id, stat, stat_upd_dt,
            lag(stat)  over w as prev_stat,
