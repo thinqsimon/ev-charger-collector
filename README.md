@@ -125,6 +125,7 @@ export TEST_PG_DSN="postgresql://postgres@localhost:55439/ev_test"
 .venv/bin/python tests/test_mask_key.py      # 오류 메시지에서 인증키가 가려지는지 (네트워크·DB 불필요)
 .venv/bin/python tests/test_retention.py     # 월 집계·삭제·히트맵 계산 → ALL OK
 .venv/bin/python tests/test_intervals.py     # 상태 구간: 6시간씩 다시 계산 = 처음부터 계산 → ALL OK
+.venv/bin/python tests/test_api_wait.py      # 공공 API 무응답 때 대기 시간 · 중단된 실행 기록 정리 → ALL OK
 DATA_GO_KR_SERVICE_KEY=… .venv/bin/python tests/fake_supabase.py info     # 실제 API → 로컬 DB
 DATA_GO_KR_SERVICE_KEY=… .venv/bin/python tests/fake_supabase.py status
 

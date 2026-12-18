@@ -41,9 +41,14 @@ def fake_request(method, url, params=None, timeout=None, headers=None, data=None
                                 (params["limit"], params["offset"])).fetchall()
             return Resp(200, rows)
         if method == "PATCH":
-            col, val = next(iter((k, v[3:]) for k, v in params.items()))
+            conds, vals = [], {}
+            for i, (k, v) in enumerate(params.items()):      # PostgREST 필터: eq. / lt. / is.null
+                op, _, arg = v.partition(".")
+                if op == "is" and arg == "null": conds.append(f"{ident(k)} is null"); continue
+                sql_op = {"eq": "=", "lt": "<"}[op]
+                conds.append(f"{ident(k)} {sql_op} %(__w{i})s"); vals[f"__w{i}"] = arg
             sets = ", ".join(f"{ident(k)} = %({k})s" for k in payload)
-            conn.execute(f"update public.{path} set {sets} where {ident(col)} = %(__v)s", {**payload, "__v": val})
+            conn.execute(f"update public.{path} set {sets} where {' and '.join(conds)}", {**payload, **vals})
             return Resp(204, None)
         if method == "POST":
             rows = payload if isinstance(payload, list) else [payload]
@@ -70,9 +75,10 @@ def fake_request(method, url, params=None, timeout=None, headers=None, data=None
         return Resp(400, {"message": str(e)})
     raise NotImplementedError(method + path)
 
-collect.requests.request = fake_request
-os.environ.setdefault("SUPABASE_URL", "https://fake.supabase.co"); os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "x")
-sys.argv = ["collect.py", sys.argv[1] if len(sys.argv) > 1 else "status"]
-rc = collect.main()
-from collections import Counter
-print("exit", rc, "calls", dict(Counter(m + " " + p.split("?")[0] for m, p in calls)))
+if __name__ == "__main__":   # 다른 테스트가 fake_request 만 쓰도록 불러올 수 있게
+    collect.requests.request = fake_request
+    os.environ.setdefault("SUPABASE_URL", "https://fake.supabase.co"); os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "x")
+    sys.argv = ["collect.py", sys.argv[1] if len(sys.argv) > 1 else "status"]
+    rc = collect.main()
+    from collections import Counter
+    print("exit", rc, "calls", dict(Counter(m + " " + p.split("?")[0] for m, p in calls)))

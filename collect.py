@@ -33,6 +33,17 @@ BATCH = 1000               # Supabase 한 번에 보내는 행 수
 KEEP_DAYS = int(os.environ.get("EV_KEEP_DAYS", "35"))   # usage_hourly 보관 일수 (33 이상)
 KST = timezone(timedelta(hours=9))
 
+# 공공 API 를 기다리는 방법 (모드별). API 가 가끔 응답 없이 멈춘다.
+# status 는 GitHub 작업 제한 8분 안에 두 구를 모두 끝내야 하므로 짧게 둔다
+#   (최악 약 2분. 예전에는 90초 × 4번 + 쉬는 시간 = 약 7분 → 다음 구가 제한 시간에 걸려 중단되고 다음 실행들이 밀렸다).
+# info 는 한 페이지가 크고(최대 9999건) 작업 제한이 20분이라 넉넉하게 둔다.
+API_WAIT = {
+    "status": {"timeout": (10, 30), "tries": 3, "pause": 3},
+    "info":   {"timeout": (10, 90), "tries": 4, "pause": 5},
+}
+api_wait = API_WAIT["status"]
+STALE_RUN_MIN = 30         # 이보다 오래 끝나지 않은 실행 기록 = 작업이 강제로 끝난 것 (info 작업 제한 20분보다 길게)
+
 
 # ---------------------------------------------------------------------
 # 값 변환
@@ -95,9 +106,9 @@ def api_page(op, params, page):
     key = os.environ["DATA_GO_KR_SERVICE_KEY"]
     q = {"serviceKey": key, "dataType": "JSON", "pageNo": page, "numOfRows": ROWS, **params}
     last = None
-    for attempt in range(4):
+    for attempt in range(api_wait["tries"]):
         try:
-            r = requests.get(API + op, params=q, timeout=90)
+            r = requests.get(API + op, params=q, timeout=api_wait["timeout"])
             r.raise_for_status()
             try:
                 body = r.json()
@@ -112,7 +123,8 @@ def api_page(op, params, page):
             return int(head.get("totalCount") or 0), [items] if isinstance(items, dict) else items
         except Exception as e:  # noqa: BLE001
             last = e
-            time.sleep(5 * (attempt + 1))
+            if attempt + 1 < api_wait["tries"]:
+                time.sleep(api_wait["pause"] * (attempt + 1))
     raise RuntimeError(mask_key(str(last), key))
 
 
@@ -192,6 +204,14 @@ def start_run(api, zscode):
 def finish_run(run_id, **fields):
     fields["finished_at"] = datetime.now(timezone.utc).isoformat()
     sb("PATCH", "collection_run", fields, params={"run_id": f"eq.{run_id}"})
+
+
+def mark_abandoned_runs():
+    """작업이 제한 시간에 걸려 강제로 끝나면 finish_run 이 불리지 못해 '끝난 시각·오류 없음' 으로 남는다.
+    오래된 그런 기록에 이유를 적어 둔다 (ok 는 이미 false, finished_at 은 실제로 모르므로 비워 둔다)."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=STALE_RUN_MIN)).isoformat()
+    sb("PATCH", "collection_run", {"error": "작업이 제한 시간에 걸려 중단됨 (끝난 시각 모름)"},
+       params={"finished_at": "is.null", "error": "is.null", "started_at": f"lt.{cutoff}"})
 
 
 def collect_status(zscode):
@@ -298,7 +318,13 @@ def main():
     if mode not in ("status", "info"):
         print("사용법: python collect.py [status|info]")
         return 2
+    global api_wait
+    api_wait = API_WAIT[mode]
     ok = True
+    try:
+        mark_abandoned_runs()
+    except Exception as e:  # noqa: BLE001  기록 정리가 실패해도 수집은 한다
+        print(f"중단된 실행 기록 정리 실패 - {e}", file=sys.stderr)
     for z in ZSCODES:
         try:
             print(collect_status(z) if mode == "status" else collect_info(z))
